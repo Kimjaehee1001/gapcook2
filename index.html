@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘의 건강 요리 챗봇</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        #chat-window::-webkit-scrollbar { width: 8px; }
+        #chat-window::-webkit-scrollbar-thumb { background-color: #a7f3d0; border-radius: 10px; }
+        #chat-window::-webkit-scrollbar-track { background-color: #ecfdf5; }
+        .chat-bubble { opacity: 0; transform: translateY(20px); animation: fadeIn 0.5s forwards; }
+        @keyframes fadeIn { to { opacity: 1; transform: translateY(0); } }
+        .dot-flashing { position: relative; width: 10px; height: 10px; border-radius: 5px; background-color: #34d399; color: #34d399; animation: dotFlashing 1s infinite linear alternate; animation-delay: .5s; }
+        .dot-flashing::before, .dot-flashing::after { content: ''; display: inline-block; position: absolute; top: 0; }
+        .dot-flashing::before { left: -15px; width: 10px; height: 10px; border-radius: 5px; background-color: #34d399; color: #34d399; animation: dotFlashing 1s infinite alternate; animation-delay: 0s; }
+        .dot-flashing::after { left: 15px; width: 10px; height: 10px; border-radius: 5px; background-color: #34d399; color: #34d399; animation: dotFlashing 1s infinite alternate; animation-delay: 1s; }
+        @keyframes dotFlashing { 0% { background-color: #34d399; } 50%, 100% { background-color: #d1fae5; } }
+        .mic-active { animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); } 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); } }
+    </style>
+</head>
+<body class="bg-emerald-50 flex items-center justify-center min-h-screen">
+    <div class="w-full max-w-2xl mx-4 my-4 flex flex-col h-[90vh] bg-white rounded-2xl shadow-2xl border-4 border-emerald-200">
+        <!-- 헤더 -->
+        <header class="bg-emerald-400 text-white p-4 rounded-t-xl flex items-center justify-between shadow-md">
+            <div class="flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 mr-3" viewBox="0 0 20 20" fill="currentColor"><path d="M17.25,2.5H2.75a.75.75,0,0,0-.75.75V16.75a.75.75,0,0,0,.75.75H17.25a.75.75,0,0,0,.75-.75V3.25A.75.75,0,0,0,17.25,2.5ZM5.1,4h9.8a.15.15,0,0,1,.15.15v.25a.15.15,0,0,1-.15.15H5.1a.15.15,0,0,1-.15-.15V4.15A.15.15,0,0,1,5.1,4ZM16,15.5H4V6H16Zm-3.5-7a.5.5,0,0,1-.5.5h-4a.5.5,0,0,1,0-1h4A.5.5,0,0,1,12.5,8.5Zm0,2a.5.5,0,0,1-.5.5h-4a.5.5,0,0,1,0-1h4A.5.5,0,0,1,12.5,10.5Zm0,2a.5.5,0,0,1-.5.5h-4a.5.5,0,0,1,0-1h4A.5.5,0,0,1,12.5,12.5Z" /></svg>
+                <h1 class="text-xl md:text-2xl font-bold">오늘의 GAP 건강 요리</h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="stop-speech-btn" class="bg-red-500 text-white p-2 rounded-full hover:bg-red-600 transition-transform transform hover:scale-110 shadow-md hidden">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM12.293 7.293a1 1 0 011.414 0L15 8.586l1.293-1.293a1 1 0 111.414 1.414L16.414 10l1.293 1.293a1 1 0 01-1.414 1.414L15 11.414l-1.293 1.293a1 1 0 01-1.414-1.414L13.586 10l-1.293-1.293a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                </button>
+                <button id="cookbook-btn" class="bg-white text-emerald-500 p-2 rounded-full hover:bg-emerald-100 transition-transform transform hover:scale-110 shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor"><path d="M19,2H5A3,3,0,0,0,2,5V19a3,3,0,0,0,3,3H19a3,3,0,0,0,3-3V5A3,3,0,0,0,19,2ZM12,6a2,2,0,1,1-2,2A2,2,0,0,1,12,6Zm-2,12H6V16.5a2.5,2.5,0,0,1,5,0V18H9V16.5A1.5,1.5,0,0,0,7.5,15h-1A1.5,1.5,0,0,0,5,16.5V18Zm8-3a1,1,0,0,1-2,0V9a1,1,0,0,1,2,0Z"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- 채팅창 -->
+        <main id="chat-window" class="flex-1 p-6 overflow-y-auto space-y-6"></main>
+
+        <!-- 기능 버튼 -->
+        <div id="quick-reply-container" class="p-2 bg-emerald-50 border-t border-b border-emerald-100 flex justify-center items-center space-x-2 min-h-[40px]">
+        </div>
+
+        <!-- 입력창 -->
+        <footer class="p-4 bg-white rounded-b-xl">
+            <div class="flex items-center space-x-3">
+                <input type="text" id="user-input" class="flex-1 p-3 border-2 border-emerald-200 rounded-full focus:outline-none focus:ring-2 focus:ring-emerald-400 transition" placeholder="어떤 요리를 만들어 볼까요? (예: 감자)">
+                <button id="voice-btn" class="bg-amber-400 text-white p-3 rounded-full hover:bg-amber-500 transition-transform transform hover:scale-110 shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-14 0m7 10v2M12 4v1m0 16v.01M5 11h.01M19 11h.01M12 2a9 9 0 00-9 9h18a9 9 0 00-9-9z" /></svg>
+                </button>
+                <button id="send-btn" class="bg-emerald-400 text-white p-3 rounded-full hover:bg-emerald-500 transition-transform transform hover:scale-110 shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                </button>
+                <label for="photo-upload" class="bg-sky-400 text-white p-3 rounded-full hover:bg-sky-500 transition-transform transform hover:scale-110 cursor-pointer shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                </label>
+                <input type="file" id="photo-upload" class="hidden" accept="image/*">
+            </div>
+        </footer>
+    </div>
+
+    <!-- 모달: 칭찬 스티커 & 나만의 요리책 -->
+    <div id="modal-container" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-white rounded-2xl p-6 md:p-8 text-center shadow-2xl transform transition-all scale-95 max-w-lg w-full max-h-[80vh] flex flex-col" id="modal-content">
+        </div>
+    </div>
+
+    <script>
+        // --- DOM 요소 가져오기 ---
+        const chatWindow = document.getElementById('chat-window');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const photoUpload = document.getElementById('photo-upload');
+        const modalContainer = document.getElementById('modal-container');
+        const modalContent = document.getElementById('modal-content');
+        const quickReplyContainer = document.getElementById('quick-reply-container');
+        const voiceBtn = document.getElementById('voice-btn');
+        const cookbookBtn = document.getElementById('cookbook-btn');
+        const stopSpeechBtn = document.getElementById('stop-speech-btn'); // FIX: 음성 중지 버튼
+
+        // --- API 설정 ---
+        const API_KEY = 'AIzaSyDzwd7YMQbzrwrQ1QNfl6w_8F_kAnlXSG0';
+        const MODEL_NAME = 'gemini-2.5-flash-preview-05-20';
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${API_KEY}`;
+
+        // --- 상태 변수 ---
+        let chatHistory = [];
+        let myCookbook = [];
+        let isRecording = false;
+        let fullRecipeText = null; 
+        let recipeSteps = []; 
+        let currentStepIndex = 0;
+        let healthInfoTopic = null;
+        let koreanVoice = null;
+
+        // --- 음성 인식 및 합성 설정 ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'ko-KR';
+            recognition.interimResults = false;
+        }
+
+        // --- 시스템 지침 설정 ---
+        const systemInstruction = {
+            parts: [{
+                text: `당신은 '오늘의 건강 요리' 챗봇입니다. 당신의 역할은 아이들이 부모님과 함께 따라 할 수 있는 쉽고 재미있는 GAP 인증 농산물 요리법을 알려주는 것입니다.
+                - 말투는 항상 친절하고, 상냥하며, 아이들의 눈높이에 맞춰 설명해주세요. 이모지를 적극적으로 사용하세요.
+                - **레시피 제공 형식:** 사용자가 식재료를 말하면, 레시피 전체를 특수한 태그로 감싸서 **한 번에** 보내주세요. 이 형식은 매우 중요하니 꼭 지켜주세요.
+                  - 형식: \`[RECIPE_START][TITLE:요리 이름]요리 소개 및 재료 목록[STEP]1. 첫 번째 단계 설명[STEP]2. 두 번째 단계 설명[STEP]...[RECIPE_END][HEALTH_INFO:주재료명]\`
+                - **사진 칭찬:** 요리 사진을 받으면 칭찬과 함께 응답 끝에 'STICKER_AWARDED' 키워드를 포함해주세요.`
+            }]
+        };
+        
+        // --- 챗봇 캐릭터 SVG ---
+        const chefAvatar = `
+            <svg class="w-10 h-10 mr-3 flex-shrink-0" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <g>
+                    <!-- Chef Hat -->
+                    <path d="M20,55 C20,40 30,30 50,30 C70,30 80,40 80,55 L20,55 Z" fill="#FFFFFF" stroke="#AAAAAA" stroke-width="2"/>
+                    <rect x="15" y="55" width="70" height="10" fill="#FFFFFF" stroke="#AAAAAA" stroke-width="2"/>
+                    <!-- Face -->
+                    <circle cx="50" cy="75" r="20" fill="#ffcc99"/>
+                    <!-- Eyes -->
+                    <circle cx="42" cy="72" r="2.5" fill="black"/>
+                    <circle cx="58" cy="72" r="2.5" fill="black"/>
+                    <!-- Smile -->
+                    <path d="M43,82 Q50,88 57,82" stroke="black" stroke-width="2" fill="none" stroke-linecap="round"/>
+                </g>
+            </svg>
+        `;
+
+        // --- 함수 정의 ---
+
+        function displayMessage(message, sender) {
+            const messageWrapper = document.createElement('div');
+            messageWrapper.classList.add('chat-bubble', 'w-full', 'flex', 'items-end', 'mb-4');
+
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('p-4', 'pr-10', 'rounded-2xl', 'max-w-md', 'md:max-w-lg', 'relative');
+
+            if (sender === 'user') {
+                messageWrapper.classList.add('justify-end');
+                messageElement.classList.add('bg-emerald-400', 'text-white', 'rounded-br-none');
+                messageElement.textContent = message;
+            } else if (sender === 'bot') {
+                messageWrapper.classList.add('justify-start');
+                messageWrapper.innerHTML += chefAvatar;
+                messageElement.classList.add('bg-gray-100', 'text-gray-800', 'rounded-bl-none');
+                
+                let formattedMessage = message.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*(.*?)\*/g, '<em>$1</em>').replace(/^- (.*$)/gm, '<li class="list-disc list-inside ml-2">$1</li>');
+                messageElement.innerHTML = formattedMessage;
+                
+                const listenBtn = document.createElement('button');
+                listenBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 2.929a1 1 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a1 1 0 011.415 0A5.983 5.983 0 0115 10a5.984 5.984 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.984 3.984 0 0013 10a3.983 3.983 0 00-1.172-2.828 1 1 0 010-1.415z" clip-rule="evenodd" /></svg>`;
+                listenBtn.classList.add('listen-btn', 'absolute', 'top-2', 'right-2', 'text-gray-400', 'hover:text-emerald-500', 'transition');
+                listenBtn.onclick = () => speak(message);
+                messageElement.appendChild(listenBtn);
+
+            } else { // 'loading'
+                messageWrapper.classList.add('justify-start');
+                messageWrapper.innerHTML += chefAvatar;
+                messageElement.classList.add('bg-gray-100', 'rounded-bl-none');
+                const loadingDots = document.createElement('div');
+                loadingDots.classList.add('dot-flashing');
+                messageElement.appendChild(loadingDots);
+            }
+            
+            messageWrapper.appendChild(messageElement);
+            chatWindow.appendChild(messageWrapper);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+            return messageWrapper;
+        }
+
+        function createQuickReplyButtons(labels, actions) {
+            clearQuickReplyButtons();
+            labels.forEach((label, index) => {
+                const button = document.createElement('button');
+                button.textContent = label;
+                button.classList.add('text-sm', 'bg-white', 'border-2', 'border-emerald-300', 'text-emerald-600', 'py-1', 'px-3', 'rounded-full', 'hover:bg-emerald-100', 'transition');
+                button.onclick = actions[index];
+                quickReplyContainer.appendChild(button);
+            });
+        }
+
+        function clearQuickReplyButtons() {
+            quickReplyContainer.innerHTML = '';
+        }
+
+        function displayNextStep() {
+            if (!recipeSteps || currentStepIndex >= recipeSteps.length) {
+                displayMessage("요리 완성! 맛있게 드세요! 😋", 'bot');
+                if (healthInfoTopic) {
+                    createQuickReplyButtons(
+                        [`${healthInfoTopic} 건강 정보 보기 🧑‍⚕️`],
+                        [() => handleSendMessage(`${healthInfoTopic}의 건강 정보 알려줘`)]
+                    );
+                }
+                return;
+            }
+
+            const stepText = recipeSteps[currentStepIndex];
+            displayMessage(stepText, 'bot');
+            currentStepIndex++;
+
+            createQuickReplyButtons(
+                ['다음 ✅'],
+                [displayNextStep]
+            );
+        }
+        
+        function resetRecipeState() {
+            fullRecipeText = null;
+            recipeSteps = [];
+            currentStepIndex = 0;
+            healthInfoTopic = null;
+        }
+
+        function speak(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel(); 
+            
+            // FIX: 이모지 제거 정규식 추가
+            const emojiRegex = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{2B50}]+/gu;
+            const cleanText = text.replace(/<[^>]*>/g, '').replace(/\[.*?\]/g, '').replace(emojiRegex, '').trim();
+
+            if (cleanText) {
+                const utterance = new SpeechSynthesisUtterance(cleanText);
+                utterance.lang = 'ko-KR';
+                if (koreanVoice) {
+                    utterance.voice = koreanVoice;
+                }
+                utterance.pitch = 1.2; 
+                utterance.rate = 1; 
+
+                // FIX: 음성 시작/종료 시 중지 버튼 표시/숨김
+                utterance.onstart = () => {
+                    stopSpeechBtn.classList.remove('hidden');
+                };
+                utterance.onend = () => {
+                    stopSpeechBtn.classList.add('hidden');
+                };
+                
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        async function getBotResponse(contents) {
+            const loadingBubble = displayMessage('', 'loading');
+            clearQuickReplyButtons();
+            
+            try {
+                const payload = { contents: contents, systemInstruction: systemInstruction };
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error(`API Error: ${response.status}`);
+
+                const data = await response.json();
+                chatWindow.removeChild(loadingBubble);
+
+                if (data.candidates && data.candidates[0].content) {
+                    const botMessage = data.candidates[0].content.parts[0].text;
+                    chatHistory.push({ role: 'model', parts: [{ text: botMessage }] });
+                    
+                    if (botMessage.includes('STICKER_AWARDED')) {
+                        const cleanMsg = botMessage.replace('STICKER_AWARDED', '').trim();
+                        displayMessage(cleanMsg, 'bot');
+                        showStickerModal();
+                    } else if (botMessage.includes('[RECIPE_START]')) {
+                        resetRecipeState();
+                        fullRecipeText = botMessage;
+                        
+                        const recipeContentMatch = botMessage.match(/\[RECIPE_START\](.*)\[RECIPE_END\]/s);
+                        const healthInfoMatch = botMessage.match(/\[HEALTH_INFO:(.*?)\]/);
+
+                        if (recipeContentMatch) {
+                            const recipeContent = recipeContentMatch[1];
+                            recipeSteps = recipeContent.split('[STEP]').map(s => s.trim()).filter(s => s);
+                            
+                            if (healthInfoMatch) {
+                                healthInfoTopic = healthInfoMatch[1];
+                            }
+                            
+                            let introAndIngredients = recipeSteps.shift();
+                            
+                            const titleRegex = /\[TITLE:(.*?)\]/;
+                            const titleMatch = introAndIngredients.match(titleRegex);
+                            if (titleMatch) {
+                                const title = titleMatch[1];
+                                introAndIngredients = introAndIngredients.replace(titleRegex, `<strong class="text-xl text-emerald-700 block mb-2">✨ ${title} ✨</strong>`);
+                            }
+
+                            displayMessage(introAndIngredients, 'bot');
+
+                            const saveBtn = document.createElement('button');
+                            saveBtn.innerHTML = '요리책에 저장 💾';
+                            saveBtn.classList.add('save-recipe-btn', 'absolute', '-bottom-4', 'right-2', 'bg-yellow-400', 'text-white', 'text-xs', 'font-bold', 'py-1', 'px-2', 'rounded-full', 'hover:bg-yellow-500', 'transition');
+                            const lastMessageBubble = chatWindow.lastElementChild.querySelector('.relative');
+                            if(lastMessageBubble) {
+                                lastMessageBubble.appendChild(saveBtn);
+                                lastMessageBubble.parentElement.style.marginBottom = '2.5rem';
+                            }
+                            
+                            createQuickReplyButtons(['요리 시작! 🚀'], [displayNextStep]);
+                        }
+
+                    } else {
+                        displayMessage(botMessage, 'bot');
+                    }
+                } else {
+                    displayMessage('죄송해요, 답변을 생성하는 데 문제가 생겼어요. 😥', 'bot');
+                }
+            } catch (error) {
+                console.error('Error fetching bot response:', error);
+                chatWindow.removeChild(loadingBubble);
+                displayMessage('오류가 발생했어요. 네트워크 연결을 확인하고 다시 시도해주세요.', 'bot');
+            }
+        }
+
+        async function handleSendMessage(text) {
+            const messageText = (typeof text === 'string' ? text : userInput.value).trim();
+            if (!messageText) return;
+            displayMessage(messageText, 'user');
+            if (typeof text !== 'string') userInput.value = '';
+            chatHistory.push({ role: 'user', parts: [{ text: messageText }] });
+            await getBotResponse(chatHistory);
+        }
+
+        async function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onloadend = async () => {
+                const base64Data = reader.result.split(',')[1];
+                const userImageContent = { role: 'user', parts: [
+                    { text: "이 사진을 보고, 제가 요리를 잘 만들고 있는지 확인해주세요! 칭찬 스티커를 받을 수 있을까요?" },
+                    { inline_data: { mime_type: file.type, data: base64Data } }
+                ]};
+                chatHistory.push(userImageContent);
+                await getBotResponse(chatHistory);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function toggleVoiceInput() {
+            if (!recognition) {
+                displayMessage("음성 인식을 지원하지 않는 브라우저입니다. 😥", 'bot');
+                return;
+            }
+            if (isRecording) {
+                recognition.stop();
+                return;
+            }
+            recognition.start();
+        }
+        
+        function showModal(contentHtml) {
+            modalContent.innerHTML = contentHtml;
+            modalContainer.classList.remove('hidden');
+            setTimeout(() => modalContent.classList.add('scale-100'), 10);
+        }
+
+        function closeModal() {
+            modalContent.classList.remove('scale-100');
+            setTimeout(() => modalContainer.classList.add('hidden'), 300);
+        }
+
+        function showStickerModal() {
+            const stickerHtml = `<h2 class="text-3xl font-bold text-amber-500 mb-4">참 잘했어요!</h2><div class="bg-amber-100 p-6 rounded-lg border-4 border-dashed border-amber-300"><svg xmlns="http://www.w3.org/2000/svg" class="w-32 h-32 mx-auto text-amber-500" viewBox="0 0 24 24" fill="currentColor"><path d="M21.12,9.33a2.5,2.5,0,0,0-1.77-1.77L14.4,6.22,12,1,9.6,6.22,4.65,7.56A2.5,2.5,0,0,0,2.88,9.33l3.8,3.7L5.5,18.3a2.5,2.5,0,0,0,3.62,2.62L12,18.15l2.88,2.77a2.5,2.5,0,0,0,3.62-2.62l-1.18-5.27Z"/><text x="12" y="16" font-family="Noto Sans KR, sans-serif" font-size="4" font-weight="bold" text-anchor="middle" fill="#854d0e">꼬마 요리사</text></svg></div><p class="mt-6 text-lg text-gray-700">당신은 최고의 꼬마 요리사예요! 👨‍🍳👩‍🍳</p><button onclick="closeModal()" class="mt-8 bg-emerald-400 text-white py-2 px-6 rounded-full font-bold hover:bg-emerald-500 transition">닫기</button>`;
+            showModal(stickerHtml);
+        }
+
+        function showCookbookModal() {
+            let cookbookHtml = `
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl md:text-3xl font-bold text-emerald-600">나만의 요리책 📖</h2>
+                    <button onclick="closeModal()" class="text-gray-500 hover:text-gray-800 text-3xl">&times;</button>
+                </div>
+                <div id="cookbook-list" class="overflow-y-auto flex-1 text-left space-y-4 p-1">
+            `;
+            if (myCookbook.length === 0) {
+                cookbookHtml += '<p id="empty-cookbook-msg" class="text-gray-500 text-center">아직 저장된 레시피가 없어요. 텅...</p>';
+            } else {
+                myCookbook.forEach((recipe) => {
+                    const titleMatch = recipe.match(/\[TITLE: (.*?)\]/);
+                    const title = titleMatch ? titleMatch[1] : '나만의 레시피';
+                    const content = recipe.replace(/\[.*?\]/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 80) + '...';
+                    cookbookHtml += `<div class="bg-emerald-50 p-4 rounded-lg shadow-sm"><h3 class="font-bold text-emerald-700">${title}</h3><p class="text-sm text-gray-600">${content}</p></div>`;
+                });
+            }
+            cookbookHtml += `</div>
+                <div id="add-recipe-form" class="hidden mt-4 text-left">
+                    <h3 class="font-bold text-lg mb-2">새로운 레시피 추가</h3>
+                    <textarea id="new-recipe-input" class="w-full h-24 p-2 border rounded" placeholder="여기에 레시피 제목과 내용을 적어주세요. (예: [TITLE: 우리집 김치찌개] 김치를 볶다가...)"></textarea>
+                    <div class="text-right mt-2">
+                        <button id="save-new-recipe-btn" class="bg-green-500 text-white py-1 px-4 rounded-lg hover:bg-green-600">저장</button>
+                        <button id="cancel-add-recipe-btn" class="bg-gray-300 text-gray-700 py-1 px-4 rounded-lg hover:bg-gray-400 ml-2">취소</button>
+                    </div>
+                </div>
+                <div class="mt-6">
+                    <button id="add-new-recipe-btn" class="bg-emerald-500 text-white py-2 px-6 rounded-full font-bold hover:bg-emerald-600 transition">새로운 레시피 추가하기 +</button>
+                    <button onclick="closeModal()" class="ml-2 bg-gray-400 text-white py-2 px-6 rounded-full font-bold hover:bg-gray-500 transition">닫기</button>
+                </div>
+            `;
+            showModal(cookbookHtml);
+            
+            document.getElementById('add-new-recipe-btn').addEventListener('click', () => {
+                document.getElementById('add-recipe-form').classList.remove('hidden');
+                document.getElementById('add-new-recipe-btn').classList.add('hidden');
+            });
+             document.getElementById('cancel-add-recipe-btn').addEventListener('click', () => {
+                document.getElementById('add-recipe-form').classList.add('hidden');
+                document.getElementById('add-new-recipe-btn').classList.remove('hidden');
+            });
+            document.getElementById('save-new-recipe-btn').addEventListener('click', () => {
+                const newRecipeText = document.getElementById('new-recipe-input').value.trim();
+                if(newRecipeText) {
+                    if(!newRecipeText.includes('[TITLE:')) {
+                        myCookbook.push(`[TITLE: 나만의 레시피] ${newRecipeText}`);
+                    } else {
+                        myCookbook.push(newRecipeText);
+                    }
+                    showCookbookModal();
+                }
+            });
+        }
+
+        // --- 이벤트 리스너 설정 ---
+        sendBtn.addEventListener('click', () => handleSendMessage());
+        userInput.addEventListener('keydown', (e) => e.key === 'Enter' && handleSendMessage());
+        photoUpload.addEventListener('change', handleImageUpload);
+        voiceBtn.addEventListener('click', toggleVoiceInput);
+        cookbookBtn.addEventListener('click', showCookbookModal);
+        modalContainer.addEventListener('click', (e) => e.target === modalContainer && closeModal());
+        stopSpeechBtn.addEventListener('click', () => window.speechSynthesis.cancel()); // FIX: 중지 버튼 클릭 이벤트
+        
+        chatWindow.addEventListener('click', (e) => {
+            if (e.target.closest('.save-recipe-btn')) {
+                const btn = e.target.closest('.save-recipe-btn');
+                if (fullRecipeText && !myCookbook.includes(fullRecipeText)) {
+                    myCookbook.push(fullRecipeText);
+                    btn.textContent = '저장 완료! ✅';
+                    btn.disabled = true;
+                    setTimeout(() => btn.style.display = 'none', 2000);
+                }
+            }
+        });
+
+        if (recognition) {
+            recognition.onstart = () => { isRecording = true; voiceBtn.classList.add('mic-active', 'bg-red-500'); };
+            recognition.onend = () => { isRecording = false; voiceBtn.classList.remove('mic-active', 'bg-red-500'); };
+            recognition.onresult = (event) => { handleSendMessage(event.results[0][0].transcript); };
+            recognition.onerror = (event) => {
+                console.error('음성 인식 오류:', event.error);
+                if (event.error === 'not-allowed') {
+                    displayMessage('마이크 사용이 허용되지 않았어요. 😥 브라우저의 주소창 옆 아이콘을 눌러 마이크 권한을 허용해주세요!', 'bot');
+                } else {
+                    displayMessage('음성 인식 중 오류가 발생했어요. 다시 시도해주세요.', 'bot');
+                }
+            };
+        }
+
+        // --- 챗봇 초기화 ---
+        function loadVoices() {
+            const voices = window.speechSynthesis.getVoices();
+            koreanVoice = voices.find(voice => voice.lang === 'ko-KR' && (voice.name.includes('Yuna') || voice.name.includes('Google') || voice.name.includes('Female')));
+            if (!koreanVoice) {
+                koreanVoice = voices.find(voice => voice.lang === 'ko-KR');
+            }
+        }
+        
+        function initChat() {
+            const welcomeMessage = "안녕하세요! 반가워요! 🌟 ' GAP 건강 요리' 챗봇과 함께 맛있는 요리를 만들어볼게요.";
+            displayMessage(welcomeMessage, 'bot');
+        }
+
+        if (window.speechSynthesis.onvoiceschanged !== undefined) {
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+        loadVoices();
+
+        window.onload = initChat;
+    </script>
+</body>
+</html>
